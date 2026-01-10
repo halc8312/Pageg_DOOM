@@ -289,9 +289,9 @@ function initAudioContext() {
             return false;
         }
         
-        audioContext = new AudioContextClass({
-            sampleRate: AUDIO_SAMPLE_RATE
-        });
+        // Note: Do NOT specify sampleRate - iOS Safari may fail or behave unexpectedly
+        // when a specific sampleRate is requested. Use device's native sample rate instead.
+        audioContext = new AudioContextClass();
         
         // Create master gain node
         musicGainNode = audioContext.createGain();
@@ -303,9 +303,18 @@ function initAudioContext() {
             soundChannels[i] = {
                 source: null,
                 gainNode: audioContext.createGain(),
-                panNode: audioContext.createStereoPanner ? audioContext.createStereoPanner() : null,
+                panNode: null, // Will be set below if supported
                 playing: false
             };
+            
+            // Try to create stereo panner - may fail on some older iOS versions
+            try {
+                if (typeof audioContext.createStereoPanner === 'function') {
+                    soundChannels[i].panNode = audioContext.createStereoPanner();
+                }
+            } catch (panError) {
+                console.warn('[DOOM Audio] StereoPanner not supported, using mono audio');
+            }
             
             // Connect: source -> gain -> pan -> destination
             if (soundChannels[i].panNode) {
@@ -320,6 +329,8 @@ function initAudioContext() {
         return true;
     } catch (e) {
         console.error('[DOOM Audio] Failed to create audio context:', e);
+        // Don't let audio initialization failure prevent the game from running
+        audioContext = null;
         return false;
     }
 }
@@ -396,13 +407,35 @@ function audioPlaySound(dataPtr, length, sampleRate, channel, vol, sep) {
         // Read PCM data from WASM memory (16-bit signed)
         const pcmData = new Int16Array(Module.HEAPU8.buffer, dataPtr, length);
         
-        // Create audio buffer
-        const audioBuffer = audioContext.createBuffer(1, length, sampleRate);
-        const channelData = audioBuffer.getChannelData(0);
+        // Use context's native sample rate for iOS Safari compatibility
+        // Some iOS Safari versions have issues with non-native sample rates
+        const targetSampleRate = audioContext.sampleRate;
         
-        // Convert 16-bit signed to float (-1.0 to 1.0)
-        for (let i = 0; i < length; i++) {
-            channelData[i] = pcmData[i] / 32768.0;
+        // Create audio buffer at native sample rate
+        // If source sample rate differs, we'll resample
+        let audioBuffer;
+        let channelData;
+        
+        if (sampleRate === targetSampleRate) {
+            // No resampling needed
+            audioBuffer = audioContext.createBuffer(1, length, targetSampleRate);
+            channelData = audioBuffer.getChannelData(0);
+            
+            // Convert 16-bit signed to float (-1.0 to 1.0)
+            for (let i = 0; i < length; i++) {
+                channelData[i] = pcmData[i] / 32768.0;
+            }
+        } else {
+            // Simple linear resampling for iOS compatibility
+            const ratio = sampleRate / targetSampleRate;
+            const newLength = Math.floor(length / ratio);
+            audioBuffer = audioContext.createBuffer(1, newLength, targetSampleRate);
+            channelData = audioBuffer.getChannelData(0);
+            
+            for (let i = 0; i < newLength; i++) {
+                const srcIndex = Math.floor(i * ratio);
+                channelData[i] = pcmData[Math.min(srcIndex, length - 1)] / 32768.0;
+            }
         }
         
         // Create source node
