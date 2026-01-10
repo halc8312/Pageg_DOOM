@@ -1,0 +1,77 @@
+name: Build and Deploy DOOM
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 'latest'
+      
+      - name: Verify Emscripten
+        run: |
+          emcc --version
+          which emcc
+      
+      - name: Download FreeDoom (if not present)
+        run: |
+          if [ ! -f "assets/freedoom/iwad.wad" ]; then
+            echo "Downloading FreeDoom..."
+            mkdir -p assets/freedoom
+            cd assets/freedoom
+            wget -q https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip
+            unzip -q freedoom-0.13.0.zip
+            cp freedoom-0.13.0/freedoom1.wad iwad.wad
+            rm -rf freedoom-0.13.0 freedoom-0.13.0.zip
+          fi
+          ls -la assets/freedoom/
+      
+      - name: Build DOOM WebAssembly
+        run: ./scripts/build.sh
+      
+      - name: List build output
+        run: |
+          ls -la docs/
+          echo "Build artifacts:"
+          file docs/*
+      
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./docs
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
