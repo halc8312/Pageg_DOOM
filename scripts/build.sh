@@ -121,6 +121,7 @@ emcc -O2 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sINITIAL_MEMORY=67108864 \
     -sUSE_PTHREADS=0 \
+    -sUSE_SDL=2 \
     -sEXIT_RUNTIME=0 \
     -sEXPORTED_FUNCTIONS='["_web_push_key_event","_web_has_key_event","_web_get_screen_buffer_ptr","_web_get_screen_w","_web_get_screen_h","_web_is_doom_initialized","_web_clear_input"]' \
     -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","FS"]' \
