@@ -52,6 +52,28 @@ echo -e "${GREEN}Project root: $PROJECT_ROOT${NC}"
 mkdir -p "$BUILD_DIR"
 mkdir -p "$DOCS_DIR"
 
+# Apply patch to fix true/false redefinition conflict with Emscripten
+echo -e "${GREEN}Applying patches to doomgeneric...${NC}"
+DOOMTYPE_FILE="$DOOMGENERIC_DIR/doomtype.h"
+if [ -f "$DOOMTYPE_FILE" ]; then
+    # Check if patch is already applied
+    if ! grep -q "#undef true" "$DOOMTYPE_FILE"; then
+        echo "Patching doomtype.h to fix true/false macro conflicts..."
+        sed -i '/typedef enum/i \
+// Undefine true\/false if they are already defined as macros (e.g., by stdbool.h or Emscripten)\
+#ifdef true\
+#undef true\
+#endif\
+#ifdef false\
+#undef false\
+#endif\
+' "$DOOMTYPE_FILE"
+        echo -e "${GREEN}Patch applied successfully${NC}"
+    else
+        echo "Patch already applied"
+    fi
+fi
+
 # Check for WAD file
 WAD_FILE="$ASSETS_DIR/freedoom/iwad.wad"
 if [ ! -f "$WAD_FILE" ]; then
