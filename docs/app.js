@@ -565,12 +565,12 @@ function initJoystick() {
 function initActionButtons() {
     const buttons = [
         { id: 'btn-fire', key: DOOM_KEYS.FIRE },
-        { id: 'btn-use', key: DOOM_KEYS.USE },
+        { id: 'btn-use', key: DOOM_KEYS.USE, alsoSendEnter: true },
         { id: 'btn-run', key: DOOM_KEYS.RSHIFT },
         { id: 'btn-strafe', key: DOOM_KEYS.RALT }
     ];
     
-    buttons.forEach(({ id, key }) => {
+    buttons.forEach(({ id, key, alsoSendEnter }) => {
         const btn = document.getElementById(id);
         if (!btn) return;
         
@@ -580,6 +580,10 @@ function initActionButtons() {
             btn.classList.add('pressed');
             activeTouchButtons.set(e.pointerId, id);
             sendKeyEvent(key, true);
+            // Also send ENTER for menu selection compatibility
+            if (alsoSendEnter) {
+                sendKeyEvent(DOOM_KEYS.ENTER, true);
+            }
         }, { passive: false });
         
         btn.addEventListener('pointerup', (e) => {
@@ -587,12 +591,20 @@ function initActionButtons() {
             btn.classList.remove('pressed');
             activeTouchButtons.delete(e.pointerId);
             sendKeyEvent(key, false);
+            // Also release ENTER
+            if (alsoSendEnter) {
+                sendKeyEvent(DOOM_KEYS.ENTER, false);
+            }
         }, { passive: false });
         
         btn.addEventListener('pointercancel', (e) => {
             btn.classList.remove('pressed');
             activeTouchButtons.delete(e.pointerId);
             sendKeyEvent(key, false);
+            // Also release ENTER
+            if (alsoSendEnter) {
+                sendKeyEvent(DOOM_KEYS.ENTER, false);
+            }
         }, { passive: false });
     });
 }
