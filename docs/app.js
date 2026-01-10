@@ -266,12 +266,27 @@ function initCanvas() {
     canvas.width = DOOM_SCREEN_WIDTH;
     canvas.height = DOOM_SCREEN_HEIGHT;
     
-    // Get 2D context
+    // Get 2D context with fallback for iOS Safari compatibility
+    // iOS Safari may return null when desynchronized option is used
     ctx = canvas.getContext('2d', {
         alpha: false,
         desynchronized: true,
         willReadFrequently: false
     });
+    
+    // Fallback: try without desynchronized option for iOS Safari compatibility
+    if (!ctx) {
+        console.log('[DOOM] Falling back to standard canvas context (iOS Safari compatibility)');
+        ctx = canvas.getContext('2d', {
+            alpha: false
+        });
+    }
+    
+    // Final fallback: basic context request
+    if (!ctx) {
+        console.log('[DOOM] Falling back to basic canvas context');
+        ctx = canvas.getContext('2d');
+    }
     
     if (!ctx) {
         showError('Failed to get canvas 2D context');
