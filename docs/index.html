@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>DOOM - WebAssembly</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Status/Error Display -->
+        <div id="status-container">
+            <div id="status">Loading DOOM...</div>
+            <div id="error" class="hidden"></div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen">
+            <h1>DOOM</h1>
+            <p>WebAssembly Port</p>
+            <button id="start-button">Start Game</button>
+            <div id="wad-selector">
+                <p>Using FreeDoom (included)</p>
+                <label for="wad-input">Or load your own WAD:</label>
+                <input type="file" id="wad-input" accept=".wad,.WAD">
+            </div>
+            <div id="controls-info">
+                <h3>Controls</h3>
+                <p><strong>PC:</strong> Arrow keys/WASD to move, Space=Use, Ctrl=Fire, Shift=Run</p>
+                <p><strong>Mobile:</strong> Left stick=Move, Buttons=Fire/Use/Run</p>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden">
+            <canvas id="doom-canvas" tabindex="0"></canvas>
+            
+            <!-- Mobile Controls -->
+            <div id="mobile-controls" class="hidden">
+                <!-- Left side: Movement joystick area -->
+                <div id="joystick-area">
+                    <div id="joystick-base">
+                        <div id="joystick-stick"></div>
+                    </div>
+                </div>
+                
+                <!-- Right side: Action buttons -->
+                <div id="action-buttons">
+                    <button id="btn-fire" class="action-btn">FIRE</button>
+                    <button id="btn-use" class="action-btn">USE</button>
+                    <button id="btn-run" class="action-btn">RUN</button>
+                    <button id="btn-strafe" class="action-btn">STRAFE</button>
+                </div>
+            </div>
+            
+            <!-- Menu button for mobile -->
+            <button id="menu-button" class="hidden">☰</button>
+        </div>
+
+        <!-- Menu/Pause Overlay -->
+        <div id="menu-overlay" class="hidden">
+            <div id="menu-content">
+                <h2>DOOM</h2>
+                <button id="resume-button">Resume</button>
+                <button id="restart-button">Restart</button>
+                <label for="wad-input-menu">Load WAD:</label>
+                <input type="file" id="wad-input-menu" accept=".wad,.WAD">
+                <div id="menu-controls-info">
+                    <h3>Controls</h3>
+                    <p><strong>PC:</strong></p>
+                    <ul>
+                        <li>Arrow keys / WASD - Move</li>
+                        <li>Space / E - Use/Open</li>
+                        <li>Ctrl / Mouse Left - Fire</li>
+                        <li>Shift - Run</li>
+                        <li>Alt - Strafe</li>
+                        <li>Tab - Map</li>
+                        <li>Escape - Menu</li>
+                        <li>F-keys - Various functions</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load the app script -->
+    <script src="app.js"></script>
+</body>
+</html>

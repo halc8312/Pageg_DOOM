@@ -1,0 +1,400 @@
+/**
+ * style.css - DOOM WebAssembly Port Styles
+ * 
+ * Handles layout, mobile touch controls, and safe area considerations.
+ */
+
+/* Reset and base styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #fff;
+    /* Prevent overscroll bounce on iOS */
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Main app container */
+#app {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    /* Safe area padding for notched devices */
+    padding: env(safe-area-inset-top, 0) 
+             env(safe-area-inset-right, 0) 
+             env(safe-area-inset-bottom, 0) 
+             env(safe-area-inset-left, 0);
+}
+
+/* Status and error display */
+#status-container {
+    position: fixed;
+    top: env(safe-area-inset-top, 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    text-align: center;
+}
+
+#status {
+    background-color: rgba(0, 0, 0, 0.7);
+    padding: 10px 20px;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+#error {
+    background-color: rgba(255, 0, 0, 0.8);
+    padding: 15px 25px;
+    border-radius: 5px;
+    margin-top: 10px;
+    max-width: 90vw;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Start screen */
+#start-screen {
+    text-align: center;
+    padding: 20px;
+    max-width: 600px;
+}
+
+#start-screen h1 {
+    font-size: 48px;
+    color: #b00;
+    text-shadow: 3px 3px 0 #600, -1px -1px 0 #f00;
+    margin-bottom: 10px;
+}
+
+#start-screen p {
+    font-size: 18px;
+    margin-bottom: 20px;
+    color: #aaa;
+}
+
+#start-button {
+    font-size: 24px;
+    padding: 15px 50px;
+    background-color: #b00;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    margin-bottom: 30px;
+}
+
+#start-button:hover {
+    background-color: #d00;
+}
+
+#start-button:active {
+    background-color: #900;
+}
+
+#wad-selector {
+    margin: 20px 0;
+    padding: 15px;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+}
+
+#wad-selector label {
+    display: block;
+    margin: 10px 0 5px;
+}
+
+#wad-input, #wad-input-menu {
+    padding: 10px;
+    margin: 5px 0;
+    border-radius: 3px;
+    border: 1px solid #555;
+    background-color: #333;
+    color: #fff;
+    cursor: pointer;
+}
+
+#controls-info, #menu-controls-info {
+    margin-top: 30px;
+    text-align: left;
+    font-size: 14px;
+    color: #aaa;
+}
+
+#controls-info h3, #menu-controls-info h3 {
+    margin-bottom: 10px;
+    color: #fff;
+}
+
+#menu-controls-info ul {
+    margin-left: 20px;
+}
+
+/* Game screen */
+#game-screen {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    /* Prevent touch actions on game area */
+    touch-action: none;
+}
+
+/* Canvas styling */
+#doom-canvas {
+    /* Pixel-perfect rendering */
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    -ms-interpolation-mode: nearest-neighbor;
+    
+    /* Canvas will be sized by JavaScript */
+    background-color: #000;
+    
+    /* Prevent text selection and touch actions */
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    
+    /* Focus outline */
+    outline: none;
+}
+
+#doom-canvas:focus {
+    outline: 2px solid #b00;
+}
+
+/* Mobile controls */
+#mobile-controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 100;
+    /* Safe area consideration */
+    padding-bottom: env(safe-area-inset-bottom, 10px);
+}
+
+/* Joystick area */
+#joystick-area {
+    position: absolute;
+    left: 10px;
+    bottom: calc(env(safe-area-inset-bottom, 10px) + 10px);
+    width: 150px;
+    height: 150px;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+#joystick-base {
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.15);
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#joystick-stick {
+    width: 60px;
+    height: 60px;
+    background-color: rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    position: absolute;
+    transform: translate(0, 0);
+    transition: transform 0.05s ease-out;
+}
+
+/* Action buttons */
+#action-buttons {
+    position: absolute;
+    right: 10px;
+    bottom: calc(env(safe-area-inset-bottom, 10px) + 10px);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 10px;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.action-btn {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.action-btn:active, .action-btn.pressed {
+    background-color: rgba(255, 0, 0, 0.5);
+    border-color: #f00;
+}
+
+#btn-fire {
+    background-color: rgba(255, 0, 0, 0.3);
+    border-color: rgba(255, 0, 0, 0.5);
+}
+
+#btn-use {
+    background-color: rgba(0, 255, 0, 0.2);
+    border-color: rgba(0, 255, 0, 0.5);
+}
+
+#btn-run {
+    background-color: rgba(255, 255, 0, 0.2);
+    border-color: rgba(255, 255, 0, 0.5);
+}
+
+#btn-strafe {
+    background-color: rgba(0, 100, 255, 0.2);
+    border-color: rgba(0, 100, 255, 0.5);
+}
+
+/* Menu button */
+#menu-button {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 10px) + 10px);
+    right: calc(env(safe-area-inset-right, 10px) + 10px);
+    width: 44px;
+    height: 44px;
+    border-radius: 5px;
+    border: none;
+    background-color: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+    z-index: 150;
+    touch-action: manipulation;
+}
+
+/* Menu overlay */
+#menu-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.9);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Safe area */
+    padding: env(safe-area-inset-top, 20px) 
+             env(safe-area-inset-right, 20px) 
+             env(safe-area-inset-bottom, 20px) 
+             env(safe-area-inset-left, 20px);
+}
+
+#menu-content {
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    max-height: 90%;
+    overflow-y: auto;
+}
+
+#menu-content h2 {
+    font-size: 36px;
+    color: #b00;
+    margin-bottom: 20px;
+}
+
+#menu-content button {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    margin: 10px 0;
+    font-size: 18px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background-color: #333;
+    color: #fff;
+}
+
+#menu-content button:hover {
+    background-color: #555;
+}
+
+#menu-content label {
+    display: block;
+    margin: 20px 0 10px;
+    text-align: left;
+}
+
+/* Responsive adjustments */
+@media (max-height: 500px) {
+    /* Landscape mode adjustments */
+    #joystick-area {
+        width: 120px;
+        height: 120px;
+    }
+    
+    #joystick-stick {
+        width: 50px;
+        height: 50px;
+    }
+    
+    .action-btn {
+        width: 55px;
+        height: 55px;
+        font-size: 10px;
+    }
+}
+
+@media (min-width: 1024px) {
+    /* Desktop - hide mobile controls by default */
+    #mobile-controls {
+        display: none !important;
+    }
+    
+    #menu-button.hidden {
+        display: none;
+    }
+}
+
+/* Loading animation */
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+#status.loading {
+    animation: pulse 1.5s ease-in-out infinite;
+}
