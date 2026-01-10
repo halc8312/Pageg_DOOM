@@ -74,6 +74,18 @@ if [ -f "$DOOMTYPE_FILE" ]; then
     fi
 fi
 
+# Patch i_sound.c to exclude SDL_mixer.h for Emscripten builds
+I_SOUND_FILE="$DOOMGENERIC_DIR/i_sound.c"
+if [ -f "$I_SOUND_FILE" ]; then
+    if ! grep -q "__EMSCRIPTEN__" "$I_SOUND_FILE"; then
+        echo "Patching i_sound.c to exclude SDL_mixer.h for Emscripten..."
+        sed -i 's/#if defined(FEATURE_SOUND) && !defined(__DJGPP__)/#if defined(FEATURE_SOUND) \&\& !defined(__DJGPP__) \&\& !defined(__EMSCRIPTEN__)/' "$I_SOUND_FILE"
+        echo -e "${GREEN}i_sound.c patch applied successfully${NC}"
+    else
+        echo "i_sound.c patch already applied"
+    fi
+fi
+
 # Check for WAD file
 WAD_FILE="$ASSETS_DIR/freedoom/iwad.wad"
 if [ ! -f "$WAD_FILE" ]; then
