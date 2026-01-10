@@ -462,6 +462,7 @@ function initMobileControls() {
         initJoystick();
         initActionButtons();
         initMenuButton();
+        initEnterButton();
     }
 }
 
@@ -635,6 +636,35 @@ function initMenuButton() {
         sendKeyEvent(DOOM_KEYS.ESCAPE, true);
         setTimeout(() => sendKeyEvent(DOOM_KEYS.ESCAPE, false), 50);
     });
+}
+
+/**
+ * Initialize ENTER button for menu navigation on mobile.
+ */
+function initEnterButton() {
+    const enterButton = document.getElementById('btn-enter');
+    if (!enterButton) return;
+    
+    // Show the button on mobile
+    enterButton.classList.add('mobile-visible');
+    
+    enterButton.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        enterButton.setPointerCapture(e.pointerId);
+        enterButton.classList.add('pressed');
+        sendKeyEvent(DOOM_KEYS.ENTER, true);
+    }, { passive: false });
+    
+    enterButton.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        enterButton.classList.remove('pressed');
+        sendKeyEvent(DOOM_KEYS.ENTER, false);
+    }, { passive: false });
+    
+    enterButton.addEventListener('pointercancel', (e) => {
+        enterButton.classList.remove('pressed');
+        sendKeyEvent(DOOM_KEYS.ENTER, false);
+    }, { passive: false });
 }
 
 // =============================================================================

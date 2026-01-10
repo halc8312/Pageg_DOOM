@@ -302,6 +302,38 @@ html, body {
     touch-action: manipulation;
 }
 
+/* ENTER button for menu navigation on mobile */
+#btn-enter {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom, 10px) + 180px);
+    right: calc(env(safe-area-inset-right, 10px) + 10px);
+    width: 80px;
+    height: 44px;
+    border-radius: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.6);
+    background-color: rgba(255, 255, 255, 0.25);
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 150;
+    touch-action: manipulation;
+    pointer-events: auto;
+    display: none;
+}
+
+#btn-enter:active, #btn-enter.pressed {
+    background-color: rgba(0, 200, 0, 0.5);
+    border-color: #0f0;
+}
+
+/* Show ENTER button only on mobile devices */
+@media (max-width: 1023px) {
+    #btn-enter.mobile-visible {
+        display: block;
+    }
+}
+
 /* Menu overlay */
 #menu-overlay {
     position: fixed;
