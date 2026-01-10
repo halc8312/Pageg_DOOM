@@ -74,6 +74,18 @@ if [ -f "$DOOMTYPE_FILE" ]; then
     fi
 fi
 
+# Patch i_sound.c to exclude SDL_mixer.h for Emscripten builds
+I_SOUND_FILE="$DOOMGENERIC_DIR/i_sound.c"
+if [ -f "$I_SOUND_FILE" ]; then
+    if ! grep -q "__EMSCRIPTEN__" "$I_SOUND_FILE"; then
+        echo "Patching i_sound.c to exclude SDL_mixer.h for Emscripten..."
+        sed -i 's/#if defined(FEATURE_SOUND) && !defined(__DJGPP__)/#if defined(FEATURE_SOUND) \&\& !defined(__DJGPP__) \&\& !defined(__EMSCRIPTEN__)/' "$I_SOUND_FILE"
+        echo -e "${GREEN}i_sound.c patch applied successfully${NC}"
+    else
+        echo "i_sound.c patch already applied"
+    fi
+fi
+
 # Check for WAD file
 WAD_FILE="$ASSETS_DIR/freedoom/iwad.wad"
 if [ ! -f "$WAD_FILE" ]; then
@@ -104,21 +116,24 @@ DOOM_SOURCES=$(find "$DOOMGENERIC_DIR" -maxdepth 1 -name "*.c" \
     ! -name "i_allegro*.c" \
     -printf "%p ")
 
-# Our platform source files
-PLATFORM_SOURCES="$SRC_DIR/doomgeneric_web.c $SRC_DIR/web_input_queue.c"
+# Our platform source files (including sound module)
+PLATFORM_SOURCES="$SRC_DIR/doomgeneric_web.c $SRC_DIR/web_input_queue.c $SRC_DIR/i_websound.c"
 
 echo -e "${GREEN}Compiling DOOM...${NC}"
 
 # Build without MODULARIZE for simpler integration
 # Main runs automatically when the script is loaded
+# FEATURE_SOUND enables the sound system
 emcc -O2 \
     -DDOOMGENERIC_RESX=320 \
     -DDOOMGENERIC_RESY=200 \
+    -DFEATURE_SOUND=1 \
     -I"$DOOMGENERIC_DIR" \
     -I"$SRC_DIR" \
     -sALLOW_MEMORY_GROWTH=1 \
     -sINITIAL_MEMORY=67108864 \
     -sUSE_PTHREADS=0 \
+    -sUSE_SDL=2 \
     -sEXIT_RUNTIME=0 \
     -sEXPORTED_FUNCTIONS='["_web_push_key_event","_web_has_key_event","_web_get_screen_buffer_ptr","_web_get_screen_w","_web_get_screen_h","_web_is_doom_initialized","_web_clear_input"]' \
     -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","FS"]' \

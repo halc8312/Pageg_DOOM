@@ -327,9 +327,41 @@ html, body {
     border-color: #0f0;
 }
 
-/* Show ENTER button only on mobile devices */
+/* Sound mute button */
+#btn-mute {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 10px) + 10px);
+    left: calc(env(safe-area-inset-left, 10px) + 10px);
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.6);
+    background-color: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 150;
+    touch-action: manipulation;
+    pointer-events: auto;
+    display: none;
+}
+
+#btn-mute:active {
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+#btn-mute.muted {
+    background-color: rgba(255, 0, 0, 0.3);
+    border-color: rgba(255, 0, 0, 0.6);
+}
+
+/* Show ENTER and mute buttons only on mobile devices */
 @media (max-width: 1023px) {
     #btn-enter.mobile-visible {
+        display: block;
+    }
+    
+    #btn-mute.mobile-visible {
         display: block;
     }
 }
