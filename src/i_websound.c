@@ -43,6 +43,11 @@ static boolean sound_initialized = false;
 static sfxinfo_t *channels_playing[NUM_CHANNELS];
 static boolean use_sfx_prefix;
 
+// Dummy variables required by i_sound.c when FEATURE_SOUND is defined
+// These are normally used for SDL_mixer's libsamplerate support
+int use_libsamplerate = 0;
+float libsamplerate_scale = 1.0f;
+
 // ---------------------------------------------------------------------------
 // JavaScript Interface Functions (implemented in app.js)
 // ---------------------------------------------------------------------------
