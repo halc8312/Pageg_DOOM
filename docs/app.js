@@ -188,11 +188,18 @@ let musicVolume = 1.0;
  * Handles GitHub Pages subpath deployment.
  */
 function getBaseUrl() {
+    // Prefer the script URL so it works even if the page path lacks a trailing slash (e.g., iOS home screen)
+    const script = document.currentScript;
+    if (script && script.src) {
+        const url = new URL(script.src, window.location.href);
+        const basePath = url.pathname.substring(0, url.pathname.lastIndexOf('/') + 1);
+        return url.origin + basePath;
+    }
+
     const path = window.location.pathname;
-    // If running from a subpath (e.g., /repo-name/), include it
-    // Remove trailing file name if present
-    const basePath = path.substring(0, path.lastIndexOf('/') + 1) || '/';
-    return window.location.origin + basePath;
+    const lastSlash = path.lastIndexOf('/');
+    const basePath = lastSlash >= 0 ? path.substring(0, lastSlash + 1) : '/';
+    return window.location.origin + (basePath || '/');
 }
 
 /**
