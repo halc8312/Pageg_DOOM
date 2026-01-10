@@ -184,10 +184,12 @@ let musicVolume = 1.0;
 // =============================================================================
 
 /**
- * Get the base URL for loading resources.
- * Handles GitHub Pages subpath deployment.
+ * Cached base URL - computed once at script load time.
+ * This is necessary because document.currentScript is only available
+ * during initial script execution, not in event handlers (like button clicks).
+ * On iOS Safari, this was causing doom.js and doom.wasm to fail loading.
  */
-function getBaseUrl() {
+const CACHED_BASE_URL = (() => {
     // Prefer the script URL so it works even if the page path lacks a trailing slash (e.g., iOS home screen)
     const script = document.currentScript;
     if (script && script.src) {
@@ -200,6 +202,14 @@ function getBaseUrl() {
     const lastSlash = path.lastIndexOf('/');
     const basePath = lastSlash >= 0 ? path.substring(0, lastSlash + 1) : '/';
     return window.location.origin + (basePath || '/');
+})();
+
+/**
+ * Get the base URL for loading resources.
+ * Handles GitHub Pages subpath deployment.
+ */
+function getBaseUrl() {
+    return CACHED_BASE_URL;
 }
 
 /**
