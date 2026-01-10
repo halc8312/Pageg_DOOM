@@ -56,6 +56,10 @@ const DOOM_KEYS = {
     MINUS: 0x2d
 };
 
+// Audio constants
+const AUDIO_SAMPLE_RATE = 44100;
+const AUDIO_NUM_CHANNELS = 8;
+
 // Keyboard mapping: browser keyCode/key -> DOOM key
 const KEY_MAP = {
     // Arrow keys
@@ -159,6 +163,23 @@ let currentJoystickKeys = new Set();
 const activeTouchButtons = new Map();
 
 // =============================================================================
+// WEB AUDIO STATE
+// =============================================================================
+
+let audioContext = null;
+let audioInitialized = false;
+let audioMuted = false;
+let masterVolume = 1.0;
+
+// Sound channels for sound effects
+const soundChannels = [];
+
+// Music state
+let musicGainNode = null;
+let currentMusic = null;
+let musicVolume = 1.0;
+
+// =============================================================================
 // UTILITY FUNCTIONS
 // =============================================================================
 
@@ -246,6 +267,353 @@ function calculateCanvasSize() {
         height: DOOM_SCREEN_HEIGHT * scale,
         scale: scale
     };
+}
+
+// =============================================================================
+// WEB AUDIO IMPLEMENTATION
+// =============================================================================
+
+/**
+ * Initialize the Web Audio context.
+ * Must be called from a user gesture on iOS/Safari.
+ */
+function initAudioContext() {
+    if (audioContext) {
+        return true;
+    }
+    
+    try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+            console.warn('[DOOM Audio] Web Audio API not supported');
+            return false;
+        }
+        
+        audioContext = new AudioContextClass({
+            sampleRate: AUDIO_SAMPLE_RATE
+        });
+        
+        // Create master gain node
+        musicGainNode = audioContext.createGain();
+        musicGainNode.connect(audioContext.destination);
+        musicGainNode.gain.value = musicVolume * masterVolume;
+        
+        // Initialize sound channels
+        for (let i = 0; i < AUDIO_NUM_CHANNELS; i++) {
+            soundChannels[i] = {
+                source: null,
+                gainNode: audioContext.createGain(),
+                panNode: audioContext.createStereoPanner ? audioContext.createStereoPanner() : null,
+                playing: false
+            };
+            
+            // Connect: source -> gain -> pan -> destination
+            if (soundChannels[i].panNode) {
+                soundChannels[i].gainNode.connect(soundChannels[i].panNode);
+                soundChannels[i].panNode.connect(audioContext.destination);
+            } else {
+                soundChannels[i].gainNode.connect(audioContext.destination);
+            }
+        }
+        
+        console.log('[DOOM Audio] Web Audio context initialized at', audioContext.sampleRate, 'Hz');
+        return true;
+    } catch (e) {
+        console.error('[DOOM Audio] Failed to create audio context:', e);
+        return false;
+    }
+}
+
+/**
+ * Resume audio context (required after user interaction on some browsers).
+ */
+function resumeAudioContext() {
+    if (audioContext && audioContext.state === 'suspended') {
+        audioContext.resume().then(() => {
+            console.log('[DOOM Audio] Audio context resumed');
+        }).catch(e => {
+            console.warn('[DOOM Audio] Failed to resume audio context:', e);
+        });
+    }
+}
+
+/**
+ * Module.audioInit - Initialize audio system (called from C)
+ */
+function audioInit(sampleRate) {
+    console.log('[DOOM Audio] Initializing audio system');
+    audioInitialized = initAudioContext();
+    return audioInitialized ? 1 : 0;
+}
+
+/**
+ * Module.audioShutdown - Shutdown audio system (called from C)
+ */
+function audioShutdown() {
+    console.log('[DOOM Audio] Shutting down audio system');
+    
+    // Stop all sounds
+    for (let i = 0; i < AUDIO_NUM_CHANNELS; i++) {
+        audioStopSound(i);
+    }
+    
+    // Stop music
+    musicStop();
+    
+    if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+    }
+    
+    audioInitialized = false;
+}
+
+/**
+ * Module.audioPlaySound - Play a sound effect (called from C)
+ * @param dataPtr - Pointer to 16-bit signed PCM data in WASM memory
+ * @param length - Number of samples
+ * @param sampleRate - Sample rate of the sound
+ * @param channel - Channel to play on (0-7)
+ * @param vol - Volume (0-127)
+ * @param sep - Stereo separation (0-254, 127=center)
+ */
+function audioPlaySound(dataPtr, length, sampleRate, channel, vol, sep) {
+    if (!audioInitialized || !audioContext || audioMuted) {
+        return -1;
+    }
+    
+    if (channel < 0 || channel >= AUDIO_NUM_CHANNELS) {
+        return -1;
+    }
+    
+    // Resume context if needed
+    resumeAudioContext();
+    
+    try {
+        // Stop any existing sound on this channel
+        audioStopSound(channel);
+        
+        // Read PCM data from WASM memory (16-bit signed)
+        const pcmData = new Int16Array(Module.HEAPU8.buffer, dataPtr, length);
+        
+        // Create audio buffer
+        const audioBuffer = audioContext.createBuffer(1, length, sampleRate);
+        const channelData = audioBuffer.getChannelData(0);
+        
+        // Convert 16-bit signed to float (-1.0 to 1.0)
+        for (let i = 0; i < length; i++) {
+            channelData[i] = pcmData[i] / 32768.0;
+        }
+        
+        // Create source node
+        const source = audioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        
+        // Configure gain (volume)
+        const gain = (vol / 127.0) * masterVolume;
+        soundChannels[channel].gainNode.gain.value = gain;
+        
+        // Configure pan (separation)
+        if (soundChannels[channel].panNode) {
+            // sep: 0=left, 127=center, 254=right
+            // pan: -1=left, 0=center, 1=right
+            const pan = (sep - 127) / 127.0;
+            soundChannels[channel].panNode.pan.value = Math.max(-1, Math.min(1, pan));
+        }
+        
+        // Connect source to the channel's gain node
+        source.connect(soundChannels[channel].gainNode);
+        
+        // Track when sound finishes
+        source.onended = () => {
+            soundChannels[channel].playing = false;
+            soundChannels[channel].source = null;
+        };
+        
+        // Start playback
+        source.start(0);
+        
+        soundChannels[channel].source = source;
+        soundChannels[channel].playing = true;
+        
+        return channel;
+    } catch (e) {
+        console.error('[DOOM Audio] Error playing sound:', e);
+        return -1;
+    }
+}
+
+/**
+ * Module.audioStopSound - Stop a sound on a channel (called from C)
+ */
+function audioStopSound(channel) {
+    if (channel < 0 || channel >= AUDIO_NUM_CHANNELS) {
+        return;
+    }
+    
+    const ch = soundChannels[channel];
+    if (ch && ch.source) {
+        try {
+            ch.source.stop();
+        } catch (e) {
+            // Ignore errors if already stopped
+        }
+        ch.source = null;
+        ch.playing = false;
+    }
+}
+
+/**
+ * Module.audioIsPlaying - Check if a channel is playing (called from C)
+ */
+function audioIsPlaying(channel) {
+    if (channel < 0 || channel >= AUDIO_NUM_CHANNELS) {
+        return false;
+    }
+    
+    return soundChannels[channel] && soundChannels[channel].playing;
+}
+
+/**
+ * Module.audioUpdateParams - Update sound parameters (called from C)
+ */
+function audioUpdateParams(channel, vol, sep) {
+    if (channel < 0 || channel >= AUDIO_NUM_CHANNELS) {
+        return;
+    }
+    
+    const ch = soundChannels[channel];
+    if (ch && ch.playing) {
+        // Update gain
+        const gain = (vol / 127.0) * masterVolume;
+        ch.gainNode.gain.value = gain;
+        
+        // Update pan
+        if (ch.panNode) {
+            const pan = (sep - 127) / 127.0;
+            ch.panNode.pan.value = Math.max(-1, Math.min(1, pan));
+        }
+    }
+}
+
+/**
+ * Module.musicInit - Initialize music system (called from C)
+ */
+function musicInit() {
+    console.log('[DOOM Audio] Music system initialized');
+    return 1;
+}
+
+/**
+ * Module.musicShutdown - Shutdown music system (called from C)
+ */
+function musicShutdown() {
+    console.log('[DOOM Audio] Music system shutdown');
+    musicStop();
+}
+
+/**
+ * Module.musicSetVolume - Set music volume (called from C)
+ * @param volume - Volume (0-127)
+ */
+function musicSetVolume(volume) {
+    musicVolume = volume / 127.0;
+    if (musicGainNode) {
+        musicGainNode.gain.value = musicVolume * masterVolume;
+    }
+}
+
+/**
+ * Module.musicPlay - Play music (called from C)
+ * Note: Music playback from MUS/MIDI requires additional processing.
+ * For now, this is a stub that logs the attempt.
+ */
+function musicPlay(dataPtr, length, looping) {
+    if (!audioInitialized || !audioContext) {
+        return;
+    }
+    
+    // MUS/MIDI music playback is complex and would require:
+    // 1. MUS to MIDI conversion
+    // 2. MIDI playback (Web MIDI API or software synthesizer)
+    // For now, just log that music was requested
+    console.log('[DOOM Audio] Music play requested (length:', length, ', looping:', looping, ')');
+    
+    // TODO: Implement MUS/MIDI playback
+    // Options:
+    // - Use a JavaScript MIDI synthesizer library
+    // - Pre-convert MUS to OGG/MP3 and bundle separately
+    // - Use Web MIDI API with external synthesizer
+}
+
+/**
+ * Module.musicStop - Stop music (called from C)
+ */
+function musicStop() {
+    if (currentMusic) {
+        try {
+            currentMusic.stop();
+        } catch (e) {
+            // Ignore
+        }
+        currentMusic = null;
+    }
+}
+
+/**
+ * Module.musicPause - Pause music (called from C)
+ */
+function musicPause() {
+    // Suspend audio context to pause
+    if (audioContext && audioContext.state === 'running') {
+        audioContext.suspend();
+    }
+}
+
+/**
+ * Module.musicResume - Resume music (called from C)
+ */
+function musicResume() {
+    resumeAudioContext();
+}
+
+/**
+ * Module.musicIsPlaying - Check if music is playing (called from C)
+ */
+function musicIsPlaying() {
+    return currentMusic !== null;
+}
+
+/**
+ * Toggle audio mute state.
+ */
+function toggleAudioMute() {
+    audioMuted = !audioMuted;
+    
+    if (audioMuted) {
+        // Stop all sounds
+        for (let i = 0; i < AUDIO_NUM_CHANNELS; i++) {
+            audioStopSound(i);
+        }
+        musicStop();
+        console.log('[DOOM Audio] Audio muted');
+    } else {
+        console.log('[DOOM Audio] Audio unmuted');
+    }
+    
+    updateMuteButtonState();
+    return audioMuted;
+}
+
+/**
+ * Update mute button visual state.
+ */
+function updateMuteButtonState() {
+    const muteBtn = document.getElementById('btn-mute');
+    if (muteBtn) {
+        muteBtn.textContent = audioMuted ? '🔇' : '🔊';
+        muteBtn.classList.toggle('muted', audioMuted);
+    }
 }
 
 // =============================================================================
@@ -463,7 +831,26 @@ function initMobileControls() {
         initActionButtons();
         initMenuButton();
         initEnterButton();
+        initMuteButton();
     }
+}
+
+/**
+ * Initialize mute button for mobile.
+ */
+function initMuteButton() {
+    const muteButton = document.getElementById('btn-mute');
+    if (!muteButton) return;
+    
+    // Show the button
+    muteButton.classList.add('mobile-visible');
+    
+    muteButton.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleAudioMute();
+    });
+    
+    updateMuteButtonState();
 }
 
 /**
@@ -776,7 +1163,25 @@ function setupModule() {
         // Don't exit on abort
         onAbort: (what) => {
             showError('DOOM aborted: ' + what);
-        }
+        },
+        
+        // Audio callbacks (called from C via EM_JS)
+        audioInit: audioInit,
+        audioShutdown: audioShutdown,
+        audioPlaySound: audioPlaySound,
+        audioStopSound: audioStopSound,
+        audioIsPlaying: audioIsPlaying,
+        audioUpdateParams: audioUpdateParams,
+        
+        // Music callbacks
+        musicInit: musicInit,
+        musicShutdown: musicShutdown,
+        musicSetVolume: musicSetVolume,
+        musicPlay: musicPlay,
+        musicStop: musicStop,
+        musicPause: musicPause,
+        musicResume: musicResume,
+        musicIsPlaying: musicIsPlaying
     };
 }
 
@@ -839,6 +1244,9 @@ function startGame() {
     gameStarted = true;
     
     showStatus('Starting DOOM...');
+    
+    // Initialize audio context on user gesture (required for iOS/Safari)
+    initAudioContext();
     
     // Initialize canvas if needed
     if (!canvas) {

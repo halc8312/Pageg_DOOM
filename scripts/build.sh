@@ -104,16 +104,18 @@ DOOM_SOURCES=$(find "$DOOMGENERIC_DIR" -maxdepth 1 -name "*.c" \
     ! -name "i_allegro*.c" \
     -printf "%p ")
 
-# Our platform source files
-PLATFORM_SOURCES="$SRC_DIR/doomgeneric_web.c $SRC_DIR/web_input_queue.c"
+# Our platform source files (including sound module)
+PLATFORM_SOURCES="$SRC_DIR/doomgeneric_web.c $SRC_DIR/web_input_queue.c $SRC_DIR/i_websound.c"
 
 echo -e "${GREEN}Compiling DOOM...${NC}"
 
 # Build without MODULARIZE for simpler integration
 # Main runs automatically when the script is loaded
+# FEATURE_SOUND enables the sound system
 emcc -O2 \
     -DDOOMGENERIC_RESX=320 \
     -DDOOMGENERIC_RESY=200 \
+    -DFEATURE_SOUND=1 \
     -I"$DOOMGENERIC_DIR" \
     -I"$SRC_DIR" \
     -sALLOW_MEMORY_GROWTH=1 \
